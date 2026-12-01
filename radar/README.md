@@ -1,4 +1,4 @@
-# Radar · Imóveis, Mercado e Viagem
+# Radar · Imóveis e Mercado
 
 Versão estática do serviço local. Imóveis são uma fotografia da exportação; o serviço Python local continua responsável por suas coletas e agrupamentos. Fotos usam os links públicos dos anunciantes.
 

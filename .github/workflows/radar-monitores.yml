@@ -28,14 +28,9 @@ jobs:
         run: python -m unittest discover -s radar/produtos -p 'test_*.py'
       - name: Testar taxas de financiamento
         run: python -m unittest discover -s radar/financiamento -p 'test_*.py'
-      - name: Testar monitor de Viagem
-        run: python -m unittest discover -s radar/viagem -p 'test_*.py'
       - name: Consultar preços do Mercado às 8h
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 11 * * *'
         run: python radar/mercado/atualizar.py
-      - name: Consultar resorts para 2027
-        if: github.event.schedule != '0 11 * * *'
-        run: python radar/viagem/monitor.py
       - name: Consultar colchões queen diariamente
         if: github.event_name != 'push' && github.event.schedule != '0 11 * * *'
         run: python radar/produtos/monitor.py
@@ -46,7 +41,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add radar/produtos/data.json radar/financiamento/data.json radar/viagem/data.json radar/mercado/precos.js
+          git add radar/produtos/data.json radar/financiamento/data.json radar/mercado/precos.js
           if ! git diff --cached --quiet; then
             git commit -m 'Atualizar dados dos monitores do Radar'
             git push
