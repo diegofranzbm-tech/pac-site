@@ -4,7 +4,8 @@ Site estático para acompanhamento dos calendários dos cursos e consulta da esc
 
 ## Arquivos
 
-- `index.html` e `Calendarios de Ensino.html`: entradas do site e visualização da escala de novembro de 2026.
+- `index.html` e `Calendarios de Ensino.html`: entradas do site, com seletor de mês na seção de escala.
+- `escala-data.js`: dados das escalas de novembro e dezembro de 2026. Para publicar um novo mês, adicione uma entrada com a chave `AAAA-MM`, a versão, o link da planilha e os turnos em ordem de data. O seletor abre no mês atual quando ele está disponível ou na escala publicada mais recente.
 - `cursos-funcional-data.js`: dados compartilhados pelas duas entradas do site.
 - `matrix-rain.png`: imagem de fundo Matrix, de Jamie Zawinski, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The.Matrix.glmatrix.2.png), usada com atribuição.
 
