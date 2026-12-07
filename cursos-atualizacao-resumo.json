@@ -27,7 +27,7 @@
   "cfs26": {
     "name": "CFS 2026",
     "status": "ok",
-    "lessons": 354,
+    "lessons": 362,
     "contacts": 12,
     "classes": [
       "1º Pel",
@@ -64,13 +64,13 @@
   "of-temp": {
     "name": "Oficial Temporário",
     "status": "ok",
-    "lessons": 164,
+    "lessons": 118,
     "contacts": 7,
     "classes": [
       "T1"
     ],
     "first": "2027-01-05",
-    "last": "2027-02-26"
+    "last": "2027-02-15"
   },
   "sgt-temp": {
     "name": "SGT Temporário",

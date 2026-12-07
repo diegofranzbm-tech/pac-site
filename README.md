@@ -11,9 +11,9 @@ Site estático para acompanhamento dos calendários dos cursos e consulta da esc
 
 Mantenha os arquivos do site na mesma pasta ao abrir localmente ou publicar. A página pode ser servida por qualquer hospedagem estática.
 
-## Cursos FUNCIONAL · atualização de 03/12/2026
+## Cursos FUNCIONAL · atualização de 07/12/2026
 
-Os calendários foram atualizados a partir das planilhas do CFO 2025, CFO 2026, CFS 2026, CHOE, CFP 2026 (Calendário 2.0), Oficial Temporário e SGT Temporário. Os dois CFOs têm os quatro semestres. O CFP usa a aba consolidada e o CFS usa a aba dos dois pelotões. As abas VISOR fornecem os nomes das disciplinas e as cargas horárias.
+Os calendários foram atualizados a partir das planilhas do CFO 2025, CFO 2026, CFS 2026, CHOE, CFP 2026 (Calendário 2.0), Oficial Temporário e SGT Temporário. Os dois CFOs têm os quatro semestres. O CFP usa a aba consolidada “CFP (4 turmas) - atualizado” e o CFS usa a aba dos dois pelotões. As abas VISOR fornecem os nomes das disciplinas e as cargas horárias.
 
 Nos dois primeiros semestres do CFO 2026, o ano `20027` foi interpretado como `2027` nas datas cujo dia da semana confere com a coluna. A correção é aplicada na importação para o site. O arquivo `cursos-atualizacao-resumo.json` registra a cobertura e a quantidade de cabeçalhos ajustados.
 
