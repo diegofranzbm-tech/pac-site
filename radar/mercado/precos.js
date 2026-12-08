@@ -1,6 +1,6 @@
 const marketPriceRefresh = {
   "checked": "2026-12-08",
-  "verified": 67,
+  "verified": 66,
   "total": 79,
   "products": {
     "https://super.angeloni.com.br/4077167-oleo-de-soja-coamo-refinado-900ml/p": {
