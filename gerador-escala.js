@@ -203,7 +203,8 @@ function initServiceGenerator() {
       summary.append(item);
     }
     result.hidden = false;
-    status.textContent = `Proposta gerada para ${draft.length} dias. Confira antes de usar.`;
+    status.textContent = `Prévia gerada para ${draft.length} dias.`;
+    result.querySelector('h2').focus();
   });
 
   exportButton.addEventListener('click', () => {

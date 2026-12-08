@@ -126,15 +126,15 @@
         <button class="button" id="generatorAddRule" type="button">Adicionar ajuste</button>
       </div>
       <div class="generator-actions">
-        <button class="button primary" type="submit">Gerar proposta</button>
+        <button class="button primary" type="submit" aria-controls="generatorResult">Gerar prévia</button>
         <div id="generatorStatus" role="status" aria-live="polite"></div>
       </div>
       <div class="generator-sources note" id="generatorSources"><span>Planilhas de referência</span></div>
     </form>
-    <section class="panel" id="generatorResult" hidden>
+    <section class="panel" id="generatorResult" aria-labelledby="generatorResultTitle" hidden>
       <div class="panel-head">
         <div>
-          <h2 class="panel-title">Proposta de escala</h2>
+          <h2 class="panel-title" id="generatorResultTitle" tabindex="-1">Prévia da escala</h2>
           <p class="note">O sobreaviso noturno nos dias presenciais fica sem nome, conforme as planilhas de referência.</p>
         </div>
         <button class="button" type="button" id="generatorExport">Baixar CSV</button>
@@ -181,7 +181,7 @@
   <div class="footer shell">PAC · Gestão de ensino · dados locais neste navegador</div><div class="toast" id="toast" role="status"></div>
   <script src="./escala-data.js"></script>
   <script src="./gerador-escala-dados.js"></script>
-  <script src="./gerador-escala.js"></script>
+  <script src="./gerador-escala.js?v=previa"></script>
   <script src="./escala.js?v=20261208-hoje"></script>
   <script src="./cursos-funcional-data.js?v=395b436cbd24"></script>
   <script src="./premiacao-data.js"></script>
