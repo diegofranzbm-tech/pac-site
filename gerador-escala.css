@@ -112,3 +112,24 @@ body:has(#serviceGeneratorView:not([hidden])) #weatherWidget {
 .generator-counters tfoot {
   font-weight: 750;
 }
+
+.generator-counter-controls {
+  margin-top: 8px;
+}
+
+#serviceGeneratorView .generator-month-only {
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  #generatorResult > .panel-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  #generatorResult .generator-actions button {
+    min-height: 39px;
+    height: auto;
+    white-space: normal;
+  }
+}

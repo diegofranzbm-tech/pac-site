@@ -106,10 +106,10 @@ function generateServiceDraft(month, officers, schedules, absences, rules) {
   }));
 }
 
-function countServiceHistory(month, schedules) {
+function countServiceHistory(month, schedules, includeMonth = false) {
   const counts = new Map();
   for (const [key, schedule] of Object.entries(schedules)) {
-    if (key >= month) continue;
+    if (key > month || (key === month && !includeMonth)) continue;
     for (const shifts of schedule.days) {
       for (const [hours, duty, name] of shifts) {
         if (!name || (duty !== 'Presencial' && hours !== '7h às 7h')) continue;
@@ -179,14 +179,22 @@ function initServiceGenerator() {
   });
   const summary = root.querySelector('#generatorSummary');
   const exportButton = root.querySelector('#generatorExport');
-  const references = Object.keys(serviceSchedules).sort();
+  const previewOnlyButton = root.querySelector('#generatorPreviewOnly');
+  previewOnlyButton.addEventListener('click', () => {
+    form.hidden = !form.hidden;
+    previewOnlyButton.textContent = form.hidden ? 'Voltar aos ajustes' : 'Ver só a prévia';
+    (form.hidden ? previewOnlyButton : month).scrollIntoView({block: 'center'});
+    if (!form.hidden) month.focus({preventScroll: true});
+  });
+  const published = serviceGeneratorPublished;
+  const references = Object.keys(published).sort();
   const latestNames = new Map();
   for (const key of references) {
-    for (const shifts of serviceSchedules[key].days) {
+    for (const shifts of published[key].days) {
       for (const [, , name] of shifts) if (name) latestNames.set(serviceOfficerId(name), name);
     }
     const link = document.createElement('a');
-    link.href = serviceSchedules[key].source;
+    link.href = published[key].source;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.textContent = key.split('-').reverse().join('/');
@@ -207,7 +215,19 @@ function initServiceGenerator() {
     label.append(input, name);
     roster.append(label);
   }
-  const counterFooter = summary.closest('table').tFoot;
+  const counterTable = summary.closest('table');
+  const counterFooter = counterTable.tFoot;
+  const counterView = root.querySelector('#generatorCounterView');
+  const counterNote = root.querySelector('#generatorCounterNote');
+  function updateCounterView() {
+    const monthOnly = counterView.value === 'month';
+    counterTable.querySelectorAll('[data-comparison]').forEach(cell => { cell.hidden = monthOnly; });
+    counterTable.classList.toggle('generator-month-only', monthOnly);
+    counterNote.textContent = monthOnly
+      ? 'Serviços previstos na prévia do mês selecionado.'
+      : 'Publicado inclui os meses vinculados até o mês selecionado. Projetado soma os meses anteriores à prévia.';
+  }
+  counterView.addEventListener('change', updateCounterView);
   const turnHeaders = ['Data', 'Dia da semana', 'Horário', 'Serviço', 'Oficial de dia'];
   let draft = [];
   let turnRecords = [], counterRecords = [];
@@ -240,7 +260,7 @@ function initServiceGenerator() {
     const rules = [...ruleList.children].map(rule => Object.fromEntries(
       [...rule.querySelectorAll('[data-field]')].map(input => [input.dataset.field, input.value])));
     try {
-      draft = generateServiceDraft(month.value, selected, serviceSchedules, serviceGeneratorAbsences, rules);
+      draft = generateServiceDraft(month.value, selected, published, serviceGeneratorAbsences, rules);
     } catch (error) {
       status.textContent = error.message;
       return;
@@ -255,13 +275,15 @@ function initServiceGenerator() {
       const row = rows.insertRow();
       for (const value of values) row.insertCell().textContent = value || '—';
     }
-    const history = countServiceHistory(month.value, serviceSchedules);
+    const history = countServiceHistory(month.value, published);
+    const official = countServiceHistory(month.value, published, true);
     counterRecords = selected.map(name => {
       const [pastDay, pastStandby] = history.get(serviceOfficerId(name)) || [0, 0];
       const duties = draft.filter(day => day.name === name);
       const standby = duties.filter(day => day.shifts.length === 1).length;
       const day = duties.length - standby;
-      return [name, pastDay, pastStandby, pastDay + pastStandby, day, standby, duties.length,
+      const [officialDay, officialStandby] = official.get(serviceOfficerId(name)) || [0, 0];
+      return [name, officialDay, officialStandby, officialDay + officialStandby, day, standby, duties.length,
         pastDay + day, pastStandby + standby, pastDay + pastStandby + duties.length];
     });
     const totals = counterRecords[0].slice(1).map((_, index) =>
@@ -272,11 +294,16 @@ function initServiceGenerator() {
       label.scope = 'row';
       label.textContent = values[0];
       row.append(label);
-      for (const value of values.slice(1)) row.insertCell().textContent = value;
+      values.slice(1).forEach((value, index) => {
+        const cell = row.insertCell();
+        cell.textContent = value;
+        if (index < 3 || index >= 6) cell.dataset.comparison = '';
+      });
     }
     for (const values of counterRecords) appendCounters(summary, values);
     appendCounters(counterFooter, ['Total da equipe', ...totals]);
     counterRecords.push(['Total da equipe', ...totals]);
+    updateCounterView();
     renderServiceDraftCalendar(calendar.querySelector('.month-grid'), draft);
     result.hidden = false;
     status.textContent = `Prévia gerada para ${draft.length} dias.`;
@@ -294,7 +321,7 @@ function initServiceGenerator() {
     const scheduleSheet = XLSX.utils.aoa_to_sheet([turnHeaders, ...turnRecords]);
     scheduleSheet['!cols'] = [13, 17, 16, 16, 24].map(wch => ({wch}));
     scheduleSheet['!autofilter'] = {ref: scheduleSheet['!ref']};
-    const counterHeaders = ['Oficial', ...['Histórico', 'Prévia', 'Projetado'].flatMap(group =>
+    const counterHeaders = ['Oficial', ...['Publicado', 'Prévia', 'Projetado'].flatMap(group =>
       ['Presencial', 'Sobreaviso 24h', 'Total'].map(label => `${group} · ${label}`))];
     const counterSheet = XLSX.utils.aoa_to_sheet([counterHeaders, ...counterRecords]);
     counterSheet['!cols'] = counterHeaders.map(label => ({wch: label.length + 3}));
