@@ -70,11 +70,18 @@ def extract_sheet(course_id, semester, sheet, previous, corrected_dates):
                    for index in range(heading + 2, heading + 7)):
             continue
 
+        dates = {}
+        for first, _ in layout:
+            cell = sheet.cell(heading, first)
+            if isinstance(cell.value, datetime):
+                dates[first] = cell.value.date()
+            elif cell.coordinate in corrected_dates:
+                dates[first] = corrected_dates[cell.coordinate]
+        if not dates:
+            continue  # algumas abas repetem o rótulo DATA em linhas auxiliares
+
         for first, width in layout:
-            date_cell = sheet.cell(heading, first)
-            day = corrected_dates.get(date_cell.coordinate)
-            if isinstance(date_cell.value, datetime):
-                day = date_cell.value.date()
+            day = dates.get(first)
             for index in range(heading + 2, heading + 7):
                 turn = sheet.cell(index, 2 if cfs else 4).value
                 if turn not in TURNS:
