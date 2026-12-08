@@ -1,10 +1,14 @@
 """Atualiza os calendários públicos usados na seção Cursos."""
 import json
+import os
 import re
 import warnings
 from datetime import date, datetime, timedelta, timezone
+from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from time import sleep
+from urllib.error import URLError
 from urllib.request import urlopen
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -122,8 +126,15 @@ def read_calendar(course_id, course):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", spreadsheet_id):
         raise ValueError("ID de planilha inválido")
     url = f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/export?format=xlsx"
-    with urlopen(url, timeout=30) as response:
-        export = response.read()
+    for attempt in range(3):
+        try:
+            with urlopen(url, timeout=30) as response:
+                export = response.read()
+            break
+        except (URLError, TimeoutError):
+            if attempt == 2:
+                raise
+            sleep(2 ** (attempt + 1))
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message="Cell .* is marked as a date but the serial value.*")
         workbook = load_workbook(BytesIO(export), data_only=True)
@@ -150,18 +161,35 @@ def main():
         except Exception as error:
             print(f"::warning::{course_id}: {error}. Mantido o calendário anterior.")
             continue
+        old = {(item["sourceSheet"], item["sourceCell"]): item for item in course["schedule"]}
+        new = {(item["sourceSheet"], item["sourceCell"]): item for item in schedule}
+        changed = sum(old[key] != new[key] for key in old.keys() & new.keys())
+        print(f"{course_id}: {len(schedule)} encontros conferidos, "
+              f"{len(new.keys() - old.keys())} novos, "
+              f"{len(old.keys() - new.keys())} retirados, {changed} alterados")
         course.update(schedule=schedule, checked_at=checked, status="ok")
         summary[course_id].update(
             lessons=len(schedule), classes=sorted({item["className"] for item in schedule}),
             first=schedule[0]["date"], last=schedule[-1]["date"],
         )
         succeeded += 1
-        print(f"{course_id}: {len(schedule)} encontros conferidos")
     if not succeeded:
         raise SystemExit("Nenhuma planilha pôde ser atualizada.")
-    data_path.write_text(PREFIX + json.dumps(courses, ensure_ascii=False, separators=(",", ":")) + ";\n",
-                         encoding="utf-8")
+    data = PREFIX + json.dumps(courses, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    version = sha256(data.encode("utf-8")).hexdigest()[:12]
+    index_path = ROOT / "index.html"
+    index, replaced = re.subn(r'(src="\./cursos-funcional-data\.js)(?:\?[^"]*)?"',
+                              lambda match: f'{match[1]}?v={version}"',
+                              index_path.read_text(encoding="utf-8"))
+    if replaced != 1:
+        raise SystemExit("Referência ao arquivo de calendários ausente ou duplicada.")
+    data_path.write_text(data, encoding="utf-8")
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    index_path.write_text(index, encoding="utf-8")
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as stream:
+            print(f"incomplete={str(succeeded != len(courses)).lower()}", file=stream)
+
 
 
 if __name__ == "__main__":

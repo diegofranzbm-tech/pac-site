@@ -128,7 +128,7 @@
   <div class="footer shell">PAC · Gestão de ensino · dados locais neste navegador</div><div class="toast" id="toast" role="status"></div>
   <script src="./escala-data.js"></script>
   <script src="./escala.js?v=20261208-hoje"></script>
-  <script src="./cursos-funcional-data.js?v=20261208-choe"></script>
+  <script src="./cursos-funcional-data.js?v=395b436cbd24"></script>
   <script src="./premiacao-data.js"></script>
   <script src="./premiacao-historico-data.js"></script>
   <script src="./pessoal-resumo-data.js"></script>
@@ -159,7 +159,7 @@
     }
     function renderSourceStatus(){
       const id=select.value,source=funcionalCoursesData[id];
-      const updated=new Date(source.checked_at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'});
+      const updated=new Date(source.checked_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
       const note=source.undated?` · ${source.undated} encontros com datas inválidas na fonte`:'';
       document.querySelector('#courseSourceStatus').textContent=useLocal()&&manualSchedule(id)
         ?'Exibindo o CSV importado neste navegador.'
