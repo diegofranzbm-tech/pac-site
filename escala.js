@@ -6,11 +6,13 @@ function initServiceCalendar() {
   const calendar = document.querySelector('#serviceCalendar');
   const months = Object.keys(serviceSchedules).sort().reverse();
   const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long' });
-  const currentMonth = new Intl.DateTimeFormat('sv-SE', {
+  const serviceDateFormat = new Intl.DateTimeFormat('sv-SE', {
     year: 'numeric',
     month: '2-digit',
+    day: '2-digit',
     timeZone: 'America/Sao_Paulo',
-  }).format(new Date());
+  });
+  let renderedDate;
 
   function monthStart(key) {
     const [year, month] = key.split('-').map(Number);
@@ -18,6 +20,7 @@ function initServiceCalendar() {
   }
 
   function renderMonth() {
+    renderedDate = serviceDateFormat.format(new Date());
     const date = monthStart(select.value);
     const month = monthFormat.format(date);
     const label = select.selectedOptions[0].text;
@@ -33,7 +36,13 @@ function initServiceCalendar() {
     days.forEach((shifts, index) => {
       const day = document.createElement('article');
       day.className = 'month-day';
-      day.innerHTML = `<div class="month-day-number">${index + 1}</div>`;
+      const dayKey = `${select.value}-${String(index + 1).padStart(2, '0')}`;
+      const isToday = dayKey === renderedDate;
+      day.innerHTML = `<div class="month-day-number">${index + 1}${isToday ? '<span class="month-today-label">Hoje</span>' : ''}</div>`;
+      if (isToday) {
+        day.classList.add('today');
+        day.setAttribute('aria-current', 'date');
+      }
       for (const [hours, duty, name] of shifts) {
         const shift = document.createElement('div');
         shift.className = duty === 'Sobreaviso' ? 'duty-chip standby' : 'duty-chip';
@@ -54,7 +63,11 @@ function initServiceCalendar() {
     const month = monthFormat.format(date);
     select.add(new Option(`${month[0].toUpperCase()}${month.slice(1)} ${date.getFullYear()}`, key));
   }
+  const currentMonth = serviceDateFormat.format(new Date()).slice(0, 7);
   select.value = months.includes(currentMonth) ? currentMonth : months[0];
   select.addEventListener('change', renderMonth);
   renderMonth();
+  setInterval(() => {
+    if (serviceDateFormat.format(new Date()) !== renderedDate) renderMonth();
+  }, 60_000);
 }
