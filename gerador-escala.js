@@ -1,4 +1,5 @@
 const serviceOfficerId = name => name.split(' ').slice(1).join(' ');
+const serviceSpread = values => Math.max(...values) - Math.min(...values);
 const serviceDayKey = (month, day) => `${month}-${String(day).padStart(2, '0')}`;
 
 function generateServiceDraft(month, officers, schedules, absences, rules) {
@@ -68,11 +69,14 @@ function generateServiceDraft(month, officers, schedules, absences, rules) {
     const current = counts.map(([day, standby]) => day + standby);
     const totals = counts.map(([day, standby], index) =>
       [day + historical[index][0], standby + historical[index][1]]);
+    const projected = totals.map(([day, standby]) => day + standby);
     return [
-      squareSum(totals.map(([day, standby]) => day + standby)),
+      serviceSpread(projected),
+      squareSum(projected),
+      serviceSpread(current),
+      squareSum(current),
       squareSum(totals.map(([, standby]) => standby)),
       squareSum(totals.map(([day]) => day)),
-      squareSum(current),
     ];
   }
 
@@ -219,6 +223,7 @@ function initServiceGenerator() {
   const counterFooter = counterTable.tFoot;
   const counterView = root.querySelector('#generatorCounterView');
   const counterNote = root.querySelector('#generatorCounterNote');
+  const equitySummary = root.querySelector('#generatorEquitySummary');
   function updateCounterView() {
     const monthOnly = counterView.value === 'month';
     counterTable.querySelectorAll('[data-comparison]').forEach(cell => { cell.hidden = monthOnly; });
@@ -226,6 +231,11 @@ function initServiceGenerator() {
     counterNote.textContent = monthOnly
       ? 'Serviços previstos na prévia do mês selecionado.'
       : 'Publicado inclui os meses vinculados até o mês selecionado. Projetado soma os meses anteriores à prévia.';
+    const officers = counterRecords.slice(0, -1);
+    const monthSpread = serviceSpread(officers.map(row => row[6]));
+    const projectedSpread = serviceSpread(officers.map(row => row[9]));
+    equitySummary.textContent = `Diferença entre quem tem mais e menos serviços: ${monthSpread} no mês` +
+      (monthOnly ? '.' : ` e ${projectedSpread} no acumulado projetado.`);
   }
   counterView.addEventListener('change', updateCounterView);
   const turnHeaders = ['Data', 'Dia da semana', 'Horário', 'Serviço', 'Oficial de dia'];
