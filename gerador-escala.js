@@ -7,7 +7,6 @@ function generateServiceDraft(month, officers, schedules, absences, rules) {
   const fixed = new Map();
   const blocked = Array.from({length: dayCount}, (_, index) =>
     new Set(Object.keys(absences[month] || {}).filter(id => absences[month][id].includes(index + 1))));
-  const historical = officers.map(() => [0, 0]);
   const ids = officers.map(serviceOfficerId);
   const dayKinds = Array.from({length: dayCount}, (_, index) => {
     const recorded = schedules[month]?.days[index]?.[0];
@@ -19,13 +18,8 @@ function generateServiceDraft(month, officers, schedules, absences, rules) {
   function officerAt(shifts) {
     return ids.indexOf(serviceOfficerId(shifts?.find(shift => shift[2])?.[2] || ''));
   }
-  for (const [key, schedule] of Object.entries(schedules)) {
-    if (key >= month) continue;
-    for (const shifts of schedule.days) {
-      const officer = officerAt(shifts);
-      if (officer >= 0) historical[officer][Number(shifts[0][1] === 'Sobreaviso')]++;
-    }
-  }
+  const history = countServiceHistory(month, schedules);
+  const historical = ids.map(id => history.get(id) || [0, 0]);
 
   for (const rule of rules) {
     const end = rule.end || rule.start;
@@ -112,6 +106,61 @@ function generateServiceDraft(month, officers, schedules, absences, rules) {
   }));
 }
 
+function countServiceHistory(month, schedules) {
+  const counts = new Map();
+  for (const [key, schedule] of Object.entries(schedules)) {
+    if (key >= month) continue;
+    for (const shifts of schedule.days) {
+      for (const [hours, duty, name] of shifts) {
+        if (!name || (duty !== 'Presencial' && hours !== '7h às 7h')) continue;
+        const id = serviceOfficerId(name);
+        if (!counts.has(id)) counts.set(id, [0, 0]);
+        counts.get(id)[Number(duty === 'Sobreaviso')]++;
+      }
+    }
+  }
+  return counts;
+}
+
+function renderServiceDraftCalendar(grid, draft) {
+  grid.replaceChildren();
+  for (const name of ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']) {
+    const weekday = document.createElement('div');
+    weekday.className = 'month-weekday';
+    weekday.textContent = name;
+    grid.append(weekday);
+  }
+  for (let i = 0; i < new Date(draft[0].date).getUTCDay(); i++) {
+    const blank = document.createElement('div');
+    blank.className = 'month-day';
+    blank.setAttribute('aria-hidden', 'true');
+    grid.append(blank);
+  }
+  for (const day of draft) {
+    const card = document.createElement('article');
+    card.className = 'month-day';
+    const number = document.createElement('div');
+    number.className = 'month-day-number';
+    const date = document.createElement('time');
+    date.dateTime = day.date;
+    date.textContent = Number(day.date.slice(-2));
+    number.append(date);
+    card.append(number);
+    for (const [hours, duty, name] of day.shifts) {
+      const chip = document.createElement('div');
+      chip.className = duty === 'Sobreaviso' ? 'duty-chip standby' : 'duty-chip';
+      chip.textContent = `${hours} · ${duty}`;
+      if (name) {
+        const officer = document.createElement('b');
+        officer.textContent = name;
+        chip.append(document.createElement('br'), officer);
+      }
+      card.append(chip);
+    }
+    grid.append(card);
+  }
+}
+
 function initServiceGenerator() {
   const root = document.querySelector('#serviceGeneratorView');
   const form = root.querySelector('form');
@@ -120,7 +169,14 @@ function initServiceGenerator() {
   const roster = root.querySelector('#generatorRoster');
   const status = root.querySelector('#generatorStatus');
   const result = root.querySelector('#generatorResult');
-  const rows = result.querySelector('tbody');
+  const turnTable = root.querySelector('#generatorTurnTable');
+  const calendar = root.querySelector('#generatorCalendar');
+  const layout = root.querySelector('#generatorLayout');
+  const rows = turnTable.querySelector('tbody');
+  layout.addEventListener('change', () => {
+    calendar.hidden = layout.value !== 'calendar';
+    turnTable.hidden = layout.value !== 'table';
+  });
   const summary = root.querySelector('#generatorSummary');
   const exportButton = root.querySelector('#generatorExport');
   const references = Object.keys(serviceSchedules).sort();
@@ -151,7 +207,10 @@ function initServiceGenerator() {
     label.append(input, name);
     roster.append(label);
   }
+  const counterFooter = summary.closest('table').tFoot;
+  const turnHeaders = ['Data', 'Dia da semana', 'Horário', 'Serviço', 'Oficial de dia'];
   let draft = [];
+  let turnRecords = [], counterRecords = [];
   function invalidate() {
     result.hidden = true;
     draft = [];
@@ -188,20 +247,37 @@ function initServiceGenerator() {
     }
     rows.replaceChildren();
     summary.replaceChildren();
-    for (const day of draft) {
-      for (const [hours, duty, name] of day.shifts) {
-        const row = rows.insertRow();
-        const values = [formatDate.format(new Date(day.date)), formatWeekday.format(new Date(day.date)), hours, duty, name || '—'];
-        for (const value of values) row.insertCell().textContent = value;
-      }
+    counterFooter.replaceChildren();
+    turnRecords = draft.flatMap(day => day.shifts.map(shift => [
+      formatDate.format(new Date(day.date)), formatWeekday.format(new Date(day.date)), ...shift,
+    ]));
+    for (const values of turnRecords) {
+      const row = rows.insertRow();
+      for (const value of values) row.insertCell().textContent = value || '—';
     }
-    for (const name of selected) {
+    const history = countServiceHistory(month.value, serviceSchedules);
+    counterRecords = selected.map(name => {
+      const [pastDay, pastStandby] = history.get(serviceOfficerId(name)) || [0, 0];
       const duties = draft.filter(day => day.name === name);
       const standby = duties.filter(day => day.shifts.length === 1).length;
-      const item = document.createElement('li');
-      item.textContent = `${name} · ${duties.length - standby} presenciais · ${standby} sobreavisos de 24h`;
-      summary.append(item);
+      const day = duties.length - standby;
+      return [name, pastDay, pastStandby, pastDay + pastStandby, day, standby, duties.length,
+        pastDay + day, pastStandby + standby, pastDay + pastStandby + duties.length];
+    });
+    const totals = counterRecords[0].slice(1).map((_, index) =>
+      counterRecords.reduce((sum, row) => sum + row[index + 1], 0));
+    function appendCounters(section, values) {
+      const row = section.insertRow();
+      const label = document.createElement('th');
+      label.scope = 'row';
+      label.textContent = values[0];
+      row.append(label);
+      for (const value of values.slice(1)) row.insertCell().textContent = value;
     }
+    for (const values of counterRecords) appendCounters(summary, values);
+    appendCounters(counterFooter, ['Total da equipe', ...totals]);
+    counterRecords.push(['Total da equipe', ...totals]);
+    renderServiceDraftCalendar(calendar.querySelector('.month-grid'), draft);
     result.hidden = false;
     status.textContent = `Prévia gerada para ${draft.length} dias.`;
     result.querySelector('h2').focus();
@@ -209,16 +285,21 @@ function initServiceGenerator() {
 
   exportButton.addEventListener('click', () => {
     if (!draft.length) return;
-    const lines = [['Data', 'Dia da semana', 'Horário', 'Serviço', 'Oficial de dia']];
-    for (const day of draft) {
-      for (const shift of day.shifts) lines.push([formatDate.format(new Date(day.date)), formatWeekday.format(new Date(day.date)), ...shift]);
+    if (typeof XLSX === 'undefined') {
+      status.textContent = 'Não foi possível carregar a exportação. Recarregue a página e gere a prévia novamente.';
+      status.scrollIntoView({block: 'nearest'});
+      return;
     }
-    const csv = lines.map(line => line.map(value => '"' + value.replaceAll('"', '""') + '"').join(';')).join('\r\n');
-    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'}));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `proposta-escala-${month.value}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const workbook = XLSX.utils.book_new();
+    const scheduleSheet = XLSX.utils.aoa_to_sheet([turnHeaders, ...turnRecords]);
+    scheduleSheet['!cols'] = [13, 17, 16, 16, 24].map(wch => ({wch}));
+    scheduleSheet['!autofilter'] = {ref: scheduleSheet['!ref']};
+    const counterHeaders = ['Oficial', ...['Histórico', 'Prévia', 'Projetado'].flatMap(group =>
+      ['Presencial', 'Sobreaviso 24h', 'Total'].map(label => `${group} · ${label}`))];
+    const counterSheet = XLSX.utils.aoa_to_sheet([counterHeaders, ...counterRecords]);
+    counterSheet['!cols'] = counterHeaders.map(label => ({wch: label.length + 3}));
+    XLSX.utils.book_append_sheet(workbook, scheduleSheet, 'Escala');
+    XLSX.utils.book_append_sheet(workbook, counterSheet, 'Contadores');
+    XLSX.writeFile(workbook, `escala-definitiva-${month.value}.xlsx`, {compression: true});
   });
 }

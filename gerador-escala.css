@@ -51,9 +51,6 @@
   margin-top: 16px;
 }
 
-#generatorSummary {
-  padding-inline-start: 22px;
-}
 
 #generatorStatus:empty {
   display: none;
@@ -73,4 +70,45 @@
 
 body:has(#serviceGeneratorView:not([hidden])) #weatherWidget {
   display: none;
+}
+
+.generator-layout {
+  margin-bottom: 12px;
+}
+
+.generator-calendar-scroll {
+  overflow: auto;
+  padding-bottom: 5px;
+}
+
+.generator-calendar-scroll .month-grid {
+  min-width: 650px;
+}
+
+.generator-calendar-scroll .month-day[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.generator-calendar-scroll .duty-chip {
+  overflow-wrap: anywhere;
+}
+
+.generator-count-heading {
+  margin-top: 20px;
+}
+
+.generator-counters :is(th, td) {
+  text-align: center;
+}
+
+.generator-counters tr > :first-child {
+  text-align: left;
+}
+
+.generator-counters thead tr:first-child th {
+  color: #aaffb5;
+}
+
+.generator-counters tfoot {
+  font-weight: 750;
 }
