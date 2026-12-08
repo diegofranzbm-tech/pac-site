@@ -2,7 +2,7 @@
   "cfo25": {
     "name": "CFO 2025",
     "status": "ok",
-    "lessons": 2119,
+    "lessons": 2227,
     "contacts": 76,
     "classes": [
       "T1",
@@ -14,7 +14,7 @@
   "cfo26": {
     "name": "CFO 2026",
     "status": "ok",
-    "lessons": 1902,
+    "lessons": 1906,
     "contacts": 67,
     "classes": [
       "T1",
@@ -39,7 +39,7 @@
   "choe": {
     "name": "CHOE",
     "status": "ok",
-    "lessons": 668,
+    "lessons": 672,
     "contacts": 25,
     "classes": [
       "T1"
