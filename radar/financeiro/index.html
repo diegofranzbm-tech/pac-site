@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Financeiro · Radar</title>
+  <link rel="stylesheet" href="../yuri.css?v=orbita">
+  <link rel="stylesheet" href="../../tema.css?v=orbita">
+  <link rel="stylesheet" href="./financeiro.css">
+  <script type="module" src="./financeiro.js"></script>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <div>
+      <p class="eyebrow">ORÇAMENTO PESSOAL</p>
+      <h1>Financeiro</h1>
+      <p>Acompanhe seu saldo, as faturas e o que ainda precisa pagar.</p>
+    </div>
+    <label class="period">Mês de referência<input id="month" type="month" required></label>
+  </header>
+  <p class="privacy">Os lançamentos ficam neste navegador. As faturas são lidas no dispositivo e o arquivo original não é guardado.</p>
+  <div id="metrics" class="metrics" aria-label="Resumo do mês"></div>
+  <div class="grid">
+    <section class="panel">
+      <h2>Fluxo do mês</h2>
+      <div id="flow" class="chart"></div>
+    </section>
+    <section class="panel">
+      <h2>Maiores gastos por categoria</h2>
+      <div id="categories" class="chart"></div>
+    </section>
+  </div>
+  <div class="grid">
+    <section class="panel">
+      <h2>Contas e receitas</h2>
+      <form id="entry" class="fields">
+        <label>Tipo<select name="type"><option value="expense">Despesa</option><option value="income">Receita</option></select></label>
+        <label>Categoria<select name="category"></select></label>
+        <label>Descrição<input name="title" required maxlength="100" placeholder="Ex. aluguel"></label>
+        <label>Valor (R$)<input name="amount" inputmode="decimal" required placeholder="0,00"></label>
+        <label>Data ou vencimento<input name="date" type="date"></label>
+        <label>Situação<select name="paid"><option value="false">Pendente</option><option value="true">Pago</option></select></label>
+        <div class="actions"><button id="save-entry">Adicionar lançamento</button><button type="button" id="cancel-edit" class="secondary" hidden>Cancelar edição</button></div>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Fatura do cartão</h2>
+      <form id="invoice" class="fields">
+        <label>Cartão<input name="title" required maxlength="100" placeholder="Ex. cartão principal"></label>
+        <label>Total da fatura (R$)<input name="amount" inputmode="decimal" required placeholder="Valor informado pelo banco"></label>
+        <label>Vencimento<input name="date" type="date"></label>
+        <label>Situação<select name="paid"><option value="false">Pendente</option><option value="true">Paga</option></select></label>
+        <label class="wide">Importar lançamentos<input id="file" type="file" accept=".pdf,.csv,.ofx"></label>
+        <p class="hint wide">PDF com texto, CSV ou OFX. Revise valores, créditos e categorias antes de salvar. Você também pode lançar somente o total.</p>
+        <p id="import-status" class="hint wide" role="status"></p>
+        <div id="review" class="wide" hidden></div>
+        <p id="reconciliation" class="hint wide" aria-live="polite"></p>
+        <div class="actions"><button type="button" id="add-line" class="secondary">Adicionar compra</button><button id="save-invoice">Salvar fatura</button><button type="button" id="cancel-invoice" class="secondary" hidden>Cancelar edição</button></div>
+      </form>
+    </section>
+  </div>
+  <p id="status" role="status"></p>
+  <section class="panel ledger">
+    <h2>Lançamentos do mês</h2>
+    <div id="entries"></div>
+  </section>
+  <div class="grid bottom">
+    <section class="panel">
+      <h2>Maiores compras no cartão</h2>
+      <div id="purchases"></div>
+    </section>
+    <section class="panel">
+      <h2>Estratégias para o mês</h2>
+      <ul id="insights"></ul>
+    </section>
+  </div>
+</main>
+</body>
+</html>
