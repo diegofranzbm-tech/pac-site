@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; connect-src 'self' https://accounts.google.com/gsi/ https://sheets.googleapis.com; frame-src https://accounts.google.com/gsi/; worker-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Financeiro · Radar</title>
   <link rel="stylesheet" href="../yuri.css?v=orbita">
   <link rel="stylesheet" href="../../tema.css?v=orbita">
-  <link rel="stylesheet" href="./financeiro.css">
-  <script type="module" src="./financeiro.js?v=historico3"></script>
+  <link rel="stylesheet" href="./financeiro.css?v=drive1">
+  <script type="module" src="./financeiro.js?v=drive1"></script>
 </head>
 <body>
 <main>
@@ -20,8 +20,25 @@
     </div>
     <label class="period">Mês de referência<input id="month" type="month" required></label>
   </header>
-  <p class="privacy">Os lançamentos ficam neste navegador. As faturas são lidas no dispositivo e o arquivo original não é guardado.</p>
+  <p class="privacy" data-local>Os lançamentos ficam neste navegador. As faturas são lidas no dispositivo e o arquivo original não é guardado.</p>
   <section class="panel private-import">
+    <h2>Google Drive</h2>
+    <details id="drive-settings">
+      <summary>Configurar e entrar com Google</summary>
+      <form id="drive-form" class="fields drive-form">
+        <label>ID do cliente OAuth<input id="drive-client" type="text" placeholder="…apps.googleusercontent.com" autocomplete="off" required></label>
+        <label>Link da planilha privada<input id="drive-sheet" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" required></label>
+        <div class="actions"><button id="drive-connect" disabled>Entrar com Google</button></div>
+      </form>
+    </details>
+    <div class="actions drive-actions">
+      <a id="drive-edit" target="_blank" rel="noopener noreferrer" hidden>Editar no Google Planilhas</a>
+      <button type="button" class="secondary" id="drive-refresh" hidden>Atualizar do Drive</button>
+      <button type="button" class="secondary" id="drive-disconnect" hidden>Encerrar sessão</button>
+    </div>
+    <p id="drive-status" class="hint" role="status"></p>
+  </section>
+  <section class="panel private-import" data-local>
     <h2>Importar histórico</h2>
     <label>Arquivo privado do Financeiro<input id="bundle" type="file" accept=".json,application/json"></label>
     <p class="hint">Importe faturas e receitas. A importação preserva os lançamentos existentes.</p>
@@ -40,7 +57,7 @@
       <div id="categories" class="chart"></div>
     </section>
   </div>
-  <div class="grid">
+  <div class="grid" data-local>
     <section class="panel">
       <h2>Contas e receitas</h2>
       <form id="entry" class="fields">

@@ -1,4 +1,5 @@
 import { cents, readInvoice } from "./importacao.js";
+import { setupDrive } from "./drive.js";
 
 const key = "pac-radar-financeiro-v1";
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -14,6 +15,7 @@ const incomeCategories = ["Salário", "Receita extra", "Outras receitas"];
 const cardCategories = ["Mercado", "Alimentação", "Transporte", "Saúde", "Educação", "Lazer", "Assinaturas", "Compras", "Pets", "Tarifas e juros", "A classificar"];
 let records = [];
 let profile = {};
+let driveData = null;
 let editingEntry = null;
 let editingInvoice = null;
 let importing = false;
@@ -288,7 +290,7 @@ function ledger(items) {
   }
   const table = node("table");
   const head = table.createTHead().insertRow();
-  for (const title of ["Descrição", "Valor", "Data", "Situação", "Ações"]) head.append(node("th", title));
+  for (const title of ["Descrição", "Valor", "Data", "Situação", ...(driveData ? [] : ["Ações"])]) head.append(node("th", title));
   const body = table.createTBody();
   for (const item of items) {
     const row = body.insertRow();
@@ -299,6 +301,7 @@ function ledger(items) {
     const paid = item.type === "income" ? "Recebido" : "Pago";
     const pending = item.paid === null ? "A confirmar" : item.type === "income" ? "A receber" : overdue(item) ? "Vencido" : "Pendente";
     row.insertCell().append(node("span", item.paid ? paid : pending, pending === "Vencido" ? "overdue" : ""));
+    if (driveData) continue;
     const actions = node("div", undefined, "actions");
     actions.append(
       button(item.paid ? "Reabrir" : item.type === "income" ? "Receber" : "Marcar pago", () => {
@@ -324,7 +327,8 @@ function ledger(items) {
 }
 
 function render() {
-  const items = records.filter(item => item.month === month.value)
+  const source = driveData ?? { records, profile };
+  const items = source.records.filter(item => item.month === month.value)
     .sort((a, b) => Number(a.paid) - Number(b.paid) || (a.date || "9999").localeCompare(b.date || "9999"));
   const incomes = items.filter(item => item.type === "income");
   const expenses = items.filter(item => item.type !== "income");
@@ -334,12 +338,12 @@ function render() {
   const spending = sum(expenses), paid = sum(expenses.filter(item => item.paid));
   const pending = sum(expenses.filter(item => item.paid === false));
   const unknown = sum(expenses.filter(item => item.paid === null));
-  const pensionApplies = !profile.pensionStart || month.value >= profile.pensionStart;
-  const rate = pensionApplies ? (profile.pensionRate ?? 0) : 0;
+  const pensionApplies = !source.profile.pensionStart || month.value >= source.profile.pensionStart;
+  const rate = pensionApplies ? (source.profile.pensionRate ?? 0) : 0;
   const pension = Math.round(revenue * rate / 100);
   const pensionBooked = sum(expenses.filter(item => item.category === "Pensão"));
   const reserve = Math.max(0, pension - pensionBooked);
-  const rent = profile.rent;
+  const rent = source.profile.rent;
   const needsRent = Boolean(rent && rent.start <= month.value && !expenses.some(item => item.category === "Aluguel"));
   const rentReserve = needsRent ? rent.amount : 0;
   const balance = revenue - spending - reserve - rentReserve;
@@ -349,7 +353,7 @@ function render() {
   if (needsRent) details.push("Aluguel previsto: " + money(rent.amount) + ", dia " + rent.day + ".");
   plan.hidden = !details.length;
   plan.textContent = details.join(" ");
-  $("rent").hidden = !needsRent;
+  $("rent").hidden = Boolean(driveData) || !needsRent;
   const summaries = [["Receita prevista", revenue], ["Despesas", spending], ["Já pago", paid], ["A pagar", pending],
     ["Despesas a confirmar", unknown], ["Saldo em caixa", received - paid], ["Saldo previsto", balance]];
   $("metrics").replaceChildren(...summaries.map(([label, amount]) => {
@@ -428,6 +432,11 @@ month.addEventListener("change", () => {
 });
 entryOptions();
 render();
+setupDrive(data => {
+  driveData = data;
+  for (const element of document.querySelectorAll("[data-local]")) element.hidden = Boolean(data);
+  render();
+});
 
 if (window.parent !== window) {
   new ResizeObserver(() => {
