@@ -334,7 +334,8 @@ function render() {
   const spending = sum(expenses), paid = sum(expenses.filter(item => item.paid));
   const pending = sum(expenses.filter(item => item.paid === false));
   const unknown = sum(expenses.filter(item => item.paid === null));
-  const rate = profile.pensionRate ?? 0;
+  const pensionApplies = !profile.pensionStart || month.value >= profile.pensionStart;
+  const rate = pensionApplies ? (profile.pensionRate ?? 0) : 0;
   const pension = Math.round(revenue * rate / 100);
   const pensionBooked = sum(expenses.filter(item => item.category === "Pensão"));
   const reserve = Math.max(0, pension - pensionBooked);
@@ -471,6 +472,9 @@ $("bundle").addEventListener("change", async event => {
     const rent = config.rent;
     if (config.pensionRate !== undefined && (!Number.isFinite(config.pensionRate) || config.pensionRate < 0 || config.pensionRate > 100))
       throw new Error("Percentual de pensão inválido.");
+    if (config.pensionStart !== undefined && (typeof config.pensionStart !== "string" ||
+        !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(config.pensionStart)))
+      throw new Error("Mês inicial da pensão inválido.");
     if (rent && (!validAmount(rent.amount) || rent.amount <= 0 || !Number.isInteger(rent.day) ||
         rent.day < 1 || rent.day > 28 || !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(rent.start)))
       throw new Error("Dados de aluguel inválidos.");
@@ -483,6 +487,7 @@ $("bundle").addEventListener("change", async event => {
     }
     const nextProfile = { ...profile };
     if (config.pensionRate !== undefined) nextProfile.pensionRate = config.pensionRate;
+    if (config.pensionStart !== undefined) nextProfile.pensionStart = config.pensionStart;
     if (rent) nextProfile.rent = rent;
     const added = next.length - records.length;
     if (commit(next, "Histórico atualizado.", nextProfile)) {
