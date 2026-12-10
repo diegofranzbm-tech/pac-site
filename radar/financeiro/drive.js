@@ -226,7 +226,7 @@ export function setupDrive(onChange) {
         },
         error_callback: failed
       });
-      auth.requestAccessToken({ prompt: "select_account" });
+      auth.requestAccessToken({ prompt: "" });
     } catch { failed(); }
   });
   refresh.addEventListener("click", () => { if (!oauthPending && activeSheet) update(activeSheet, ++operation); });

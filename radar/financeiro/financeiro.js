@@ -1,5 +1,5 @@
 import { cents, readInvoice } from "./importacao.js";
-import { setupDrive } from "./drive.js?v=2";
+import { setupDrive } from "./drive.js?v=3";
 
 const key = "pac-radar-financeiro-v1";
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });

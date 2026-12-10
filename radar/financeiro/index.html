@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../yuri.css?v=orbita">
   <link rel="stylesheet" href="../../tema.css?v=orbita">
   <link rel="stylesheet" href="./financeiro.css?v=drive1">
-  <script type="module" src="./financeiro.js?v=drive2"></script>
+  <script type="module" src="./financeiro.js?v=drive3"></script>
 </head>
 <body>
 <main>
@@ -25,7 +25,7 @@
     <h2>Google Drive</h2>
     <details id="drive-settings">
       <summary>Configurar e entrar com Google</summary>
-      <p class="hint">Entre para carregar os valores e gráficos da sua planilha privada nesta aba.</p>
+      <p class="hint">Use a conta Google conectada neste navegador para carregar a planilha privada nesta aba.</p>
       <form id="drive-form" class="fields drive-form">
         <label>ID do cliente OAuth<input id="drive-client" type="text" placeholder="…apps.googleusercontent.com" autocomplete="off" required></label>
         <label>Link da planilha privada<input id="drive-sheet" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" required></label>
@@ -42,7 +42,7 @@
   <section class="panel private-import" data-local>
     <h2>Importar histórico</h2>
     <label>Arquivo privado do Financeiro<input id="bundle" type="file" accept=".json,application/json"></label>
-    <p class="hint">Importe faturas e receitas. A importação preserva os lançamentos existentes.</p>
+    <p class="hint">Abra o arquivo de histórico baixado do Drive para ver os gráficos neste navegador. A importação preserva seus lançamentos.</p>
     <p id="bundle-status" class="hint" role="status"></p>
   </section>
   <div id="metrics" class="metrics" aria-label="Resumo do mês"></div>
