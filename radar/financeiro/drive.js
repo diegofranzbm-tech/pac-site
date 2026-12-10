@@ -118,7 +118,11 @@ async function readSheet(id, token, signal) {
   }
   endpoint.searchParams.set("valueRenderOption", "UNFORMATTED_VALUE");
   const response = await fetch(endpoint, { signal, headers: { Authorization: "Bearer " + token } });
-  if (response.status === 401) throw new Error("O acesso venceu. Entre com o Google novamente.");
+  if (response.status === 401) {
+    const error = new Error("O acesso venceu. Entre com o Google novamente.");
+    error.name = "DriveSessionExpired";
+    throw error;
+  }
   if (response.status === 403) throw new Error("Confirme o acesso à planilha e se a API Google Sheets está ativada no projeto.");
   if (response.status === 404) throw new Error("A planilha não foi encontrada para esta conta Google.");
   if (!response.ok) throw new Error("O Google Planilhas não respondeu à consulta.");
@@ -142,6 +146,7 @@ export function setupDrive(onChange) {
   let operation = 0;
   let activeSheet = "";
   let oauthPending = false;
+  let pollTimer;
   try {
     const saved = JSON.parse(localStorage.getItem(connectionKey) ?? "{}");
     clientInput.value = typeof saved.client === "string" ? saved.client : "";
@@ -158,11 +163,11 @@ export function setupDrive(onChange) {
     }
   }
 
-  async function update(id, version) {
+  async function update(id, version, quiet = false) {
     request?.abort();
     request = new AbortController();
     refresh.disabled = true;
-    notice.textContent = "Carregando dados do Google Planilhas…";
+    if (!quiet) notice.textContent = "Carregando dados do Google Planilhas…";
     try {
       const data = await readSheet(id, accessToken, request.signal);
       if (version !== operation) return;
@@ -170,16 +175,34 @@ export function setupDrive(onChange) {
       edit.href = "https://docs.google.com/spreadsheets/d/" + id + "/edit";
       for (const item of [edit, refresh, disconnect]) item.hidden = false;
       onChange(data);
+      if (!pollTimer) pollTimer = window.setInterval(refreshIfVisible, 60000);
       notice.textContent = data.warnings
         ? "Dados do Drive carregados. Revise " + data.warnings + " linhas ou configurações incompletas na planilha."
         : "Dados do Drive carregados.";
     } catch (error) {
-      if (version === operation && error.name !== "AbortError") notice.textContent = error.message;
+      if (version === operation && error.name !== "AbortError") {
+        if (error.name === "DriveSessionExpired") {
+          accessToken = "";
+          stopPolling();
+        }
+        notice.textContent = error.message;
+      }
     } finally {
-      if (version === operation) refresh.disabled = false;
+      if (version === operation) refresh.disabled = !accessToken;
     }
   }
 
+  function stopPolling() {
+    window.clearInterval(pollTimer);
+    pollTimer = undefined;
+  }
+
+  function refreshIfVisible() {
+    if (!document.hidden && (!window.frameElement || window.frameElement.getClientRects().length) &&
+        accessToken && activeSheet && !oauthPending && !refresh.disabled) update(activeSheet, ++operation, true);
+  }
+
+  document.addEventListener("visibilitychange", refreshIfVisible);
   panel.addEventListener("toggle", () => { if (panel.open && !oauthPending) prepareLogin(); });
   form.addEventListener("submit", event => {
     event.preventDefault();
@@ -215,6 +238,7 @@ export function setupDrive(onChange) {
           ready();
           accessToken = response.access_token;
           if (activeSheet) {
+            stopPolling();
             activeSheet = "";
             for (const element of [edit, refresh, disconnect]) element.hidden = true;
             onChange(null);
@@ -229,10 +253,11 @@ export function setupDrive(onChange) {
       auth.requestAccessToken({ prompt: "" });
     } catch { failed(); }
   });
-  refresh.addEventListener("click", () => { if (!oauthPending && activeSheet) update(activeSheet, ++operation); });
+  refresh.addEventListener("click", () => { if (!oauthPending && activeSheet && accessToken) update(activeSheet, ++operation); });
   disconnect.addEventListener("click", () => {
     operation++;
     request?.abort();
+    stopPolling();
     accessToken = "";
     activeSheet = "";
     if (oauthPending) {

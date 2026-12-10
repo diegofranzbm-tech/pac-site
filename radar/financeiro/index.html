@@ -7,8 +7,8 @@
   <title>Financeiro · Radar</title>
   <link rel="stylesheet" href="../yuri.css?v=orbita">
   <link rel="stylesheet" href="../../tema.css?v=orbita">
-  <link rel="stylesheet" href="./financeiro.css?v=drive1">
-  <script type="module" src="./financeiro.js?v=drive3"></script>
+  <link rel="stylesheet" href="./financeiro.css?v=mes1">
+  <script type="module" src="./financeiro.js?v=mes1"></script>
 </head>
 <body>
 <main>
@@ -18,7 +18,11 @@
       <h1>Financeiro</h1>
       <p>Acompanhe seu saldo, as faturas e o que ainda precisa pagar.</p>
     </div>
-    <label class="period">Mês de referência<input id="month" type="month" required></label>
+    <div class="month-filter" role="group" aria-label="Filtrar por mês">
+      <button id="previous-month" type="button" class="secondary" aria-label="Mês anterior">‹</button>
+      <label class="period">Mês de referência<input id="month" type="month" required></label>
+      <button id="next-month" type="button" class="secondary" aria-label="Próximo mês">›</button>
+    </div>
   </header>
   <p class="privacy" data-local>Os lançamentos ficam neste navegador. As faturas são lidas no dispositivo e o arquivo original não é guardado.</p>
   <section class="panel private-import">

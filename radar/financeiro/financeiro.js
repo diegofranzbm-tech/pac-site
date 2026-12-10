@@ -1,5 +1,5 @@
 import { cents, readInvoice } from "./importacao.js";
-import { setupDrive } from "./drive.js?v=3";
+import { setupDrive } from "./drive.js?v=4";
 
 const key = "pac-radar-financeiro-v1";
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -418,8 +418,8 @@ $("cancel-invoice").addEventListener("click", resetInvoice);
 entry.elements.type.addEventListener("change", () => entryOptions(null, "false"));
 month.value = localDate().slice(0, 7);
 let activeMonth = month.value;
-month.addEventListener("change", () => {
-  if (!month.value) month.value = activeMonth;
+function applyMonth() {
+  if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month.value)) month.value = activeMonth;
   if (month.value === activeMonth) return;
   if ((editingEntry || editingInvoice) && !confirm("Sair da edição e trocar o mês de referência?")) {
     month.value = activeMonth;
@@ -429,7 +429,18 @@ month.addEventListener("change", () => {
   if (editingEntry) resetEntry();
   if (editingInvoice) resetInvoice();
   render();
-});
+}
+
+function shiftMonth(offset) {
+  const date = new Date(activeMonth + "-01T12:00:00Z");
+  date.setUTCMonth(date.getUTCMonth() + offset);
+  month.value = date.toISOString().slice(0, 7);
+  applyMonth();
+}
+
+month.addEventListener("change", applyMonth);
+$("previous-month").addEventListener("click", () => shiftMonth(-1));
+$("next-month").addEventListener("click", () => shiftMonth(1));
 entryOptions();
 render();
 setupDrive(data => {
