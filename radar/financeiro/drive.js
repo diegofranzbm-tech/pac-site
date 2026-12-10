@@ -243,5 +243,6 @@ export function setupDrive(onChange) {
     onChange(null);
     notice.textContent = "Sessão do Drive encerrada.";
   });
-  if (clientInput.value && sheetInput.value) panel.open = true;
+  if (panel.open) prepareLogin();
+  else if (clientInput.value && sheetInput.value) panel.open = true;
 }
