@@ -386,7 +386,7 @@ function render() {
   else if (balance > 0) suggestions.push("A sobra projetada é " + money(balance) + ". Depois de cobrir os vencimentos, considere reservar parte para imprevistos.");
   if (pending + reserve + rentReserve > Math.max(0, received - paid)) suggestions.push("O saldo em caixa é menor que as contas em aberto. Compare os próximos vencimentos com as datas de recebimento.");
   if (revenue && reserve) suggestions.push("Separe " + money(reserve) + " para a pensão ainda sem lançamento. Ao registrá-la na categoria Pensão, o saldo se ajusta automaticamente.");
-  const main = ranked.find(([category]) => !["A classificar", "Ajustes e compras sem detalhe"].includes(category));
+  const main = ranked.find(([category]) => !["A classificar", "Ajustes e compras sem detalhe", "Pensão"].includes(category));
   if (main) {
     const [category, amount] = main;
     const fixed = ["Aluguel", "Condomínio", "Internet"].includes(category);
