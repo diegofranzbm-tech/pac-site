@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../yuri.css?v=orbita">
   <link rel="stylesheet" href="../../tema.css?v=orbita">
   <link rel="stylesheet" href="./financeiro.css">
-  <script type="module" src="./financeiro.js"></script>
+  <script type="module" src="./financeiro.js?v=historico1"></script>
 </head>
 <body>
 <main>
@@ -21,7 +21,15 @@
     <label class="period">Mês de referência<input id="month" type="month" required></label>
   </header>
   <p class="privacy">Os lançamentos ficam neste navegador. As faturas são lidas no dispositivo e o arquivo original não é guardado.</p>
+  <section class="panel private-import">
+    <h2>Importar histórico</h2>
+    <label>Arquivo privado do Financeiro<input id="bundle" type="file" accept=".json,application/json"></label>
+    <p class="hint">A importação acrescenta lançamentos e preserva os registros existentes.</p>
+    <p id="bundle-status" class="hint" role="status"></p>
+  </section>
   <div id="metrics" class="metrics" aria-label="Resumo do mês"></div>
+  <p id="plan" class="privacy" hidden></p>
+  <button id="rent" type="button" class="secondary" hidden>Adicionar aluguel deste mês</button>
   <div class="grid">
     <section class="panel">
       <h2>Fluxo do mês</h2>
@@ -51,7 +59,7 @@
         <label>Cartão<input name="title" required maxlength="100" placeholder="Ex. cartão principal"></label>
         <label>Total da fatura (R$)<input name="amount" inputmode="decimal" required placeholder="Valor informado pelo banco"></label>
         <label>Vencimento<input name="date" type="date"></label>
-        <label>Situação<select name="paid"><option value="false">Pendente</option><option value="true">Paga</option></select></label>
+        <label>Situação<select name="paid"><option value="false">Pendente</option><option value="true">Paga</option><option value="unknown">A confirmar</option></select></label>
         <label class="wide">Importar lançamentos<input id="file" type="file" accept=".pdf,.csv,.ofx"></label>
         <p class="hint wide">PDF com texto, CSV ou OFX. Revise valores, créditos e categorias antes de salvar. Você também pode lançar somente o total.</p>
         <p id="import-status" class="hint wide" role="status"></p>

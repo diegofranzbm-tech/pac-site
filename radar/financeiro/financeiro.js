@@ -9,18 +9,23 @@ const month = $("month");
 const entry = $("entry");
 const invoice = $("invoice");
 const status = $("status");
-const categories = ["Aluguel", "Condomínio", "Internet", "Mercado", "Alimentação", "Transporte", "Saúde", "Educação", "Lazer", "Assinaturas", "Outros"];
+const categories = ["Aluguel", "Pensão", "Condomínio", "Internet", "Mercado", "Alimentação", "Transporte", "Saúde", "Educação", "Lazer", "Assinaturas", "Outros"];
 const incomeCategories = ["Salário", "Receita extra", "Outras receitas"];
-const cardCategories = ["Mercado", "Alimentação", "Transporte", "Saúde", "Educação", "Lazer", "Assinaturas", "Compras", "A classificar"];
+const cardCategories = ["Mercado", "Alimentação", "Transporte", "Saúde", "Educação", "Lazer", "Assinaturas", "Compras", "Pets", "Tarifas e juros", "A classificar"];
 let records = [];
+let profile = {};
 let editingEntry = null;
 let editingInvoice = null;
 let importing = false;
 let available = true;
 
 try {
-  records = JSON.parse(localStorage.getItem(key) ?? "[]");
-  if (!Array.isArray(records)) throw new Error();
+  const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
+  if (Array.isArray(saved)) records = saved;
+  else if (Array.isArray(saved.records)) {
+    records = saved.records;
+    profile = saved.profile ?? {};
+  } else throw new Error();
 } catch {
   available = false;
   status.textContent = "Não foi possível ler os dados locais. O salvamento está indisponível.";
@@ -40,11 +45,12 @@ function button(text, action) {
   return element;
 }
 
-function commit(next, message) {
+function commit(next, message, nextProfile = profile) {
   try {
     if (!available) throw new Error();
-    localStorage.setItem(key, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify({ records: next, profile: nextProfile }));
     records = next;
+    profile = nextProfile;
     status.textContent = message;
     render();
     return true;
@@ -167,7 +173,7 @@ function edit(record) {
   form.elements.title.value = record.title;
   form.elements.amount.value = (record.amount / 100).toFixed(2).replace(".", ",");
   form.elements.date.value = record.date;
-  form.elements.paid.value = String(record.paid);
+  form.elements.paid.value = record.paid === null ? "unknown" : String(record.paid);
   if (isInvoice) reconcile();
   form.elements.title.focus();
 }
@@ -180,7 +186,7 @@ function readForm(form, type, id) {
     status.textContent = "Informe mês, descrição e um valor válido em reais.";
     return null;
   }
-  return { id: id ?? crypto.randomUUID(), month: month.value, type, title, amount, date: data.get("date"), paid: data.get("paid") === "true" };
+  return { id: id ?? crypto.randomUUID(), month: month.value, type, title, amount, date: data.get("date"), paid: data.get("paid") === "unknown" ? null : data.get("paid") === "true" };
 }
 
 function save(record, message) {
@@ -252,7 +258,7 @@ $("file").addEventListener("change", async event => {
 
 const sum = items => items.reduce((total, item) => total + item.amount, 0);
 const empty = text => node("p", text, "hint");
-const overdue = item => !item.paid && item.date && item.date < localDate();
+const overdue = item => item.paid === false && item.date && item.date < localDate();
 
 function chart(id, values, message) {
   const target = $(id);
@@ -290,7 +296,7 @@ function ledger(items) {
     row.insertCell().append(node("span", money(item.amount), "amount"));
     row.insertCell().textContent = item.date ? item.date.split("-").reverse().join("/") : "—";
     const paid = item.type === "income" ? "Recebido" : "Pago";
-    const pending = item.type === "income" ? "A receber" : overdue(item) ? "Vencido" : "Pendente";
+    const pending = item.type === "income" ? "A receber" : item.paid === null ? "A confirmar" : overdue(item) ? "Vencido" : "Pendente";
     row.insertCell().append(node("span", item.paid ? paid : pending, pending === "Vencido" ? "overdue" : ""));
     const actions = node("div", undefined, "actions");
     actions.append(
@@ -299,6 +305,7 @@ function ledger(items) {
         if (editingEntry === item.id) entry.elements.paid.value = String(!item.paid);
         if (editingInvoice === item.id) invoice.elements.paid.value = String(!item.paid);
       }),
+      ...(item.paid === null ? [button("Confirmar pendência", () => save({ ...item, paid: false }, "Pendência confirmada."))] : []),
       button("Editar", () => edit(item)),
       button("Excluir", () => {
         if (!confirm("Excluir “" + item.title + "” deste mês?")) return;
@@ -322,15 +329,31 @@ function render() {
   const expenses = items.filter(item => item.type !== "income");
   const revenue = sum(incomes), received = sum(incomes.filter(item => item.paid));
   const spending = sum(expenses), paid = sum(expenses.filter(item => item.paid));
-  const pending = spending - paid, balance = revenue - spending;
+  const pending = sum(expenses.filter(item => item.paid === false));
+  const unknown = sum(expenses.filter(item => item.paid === null));
+  const rate = profile.pensionRate ?? 0;
+  const pension = Math.round(revenue * rate / 100);
+  const pensionBooked = sum(expenses.filter(item => item.category === "Pensão"));
+  const reserve = Math.max(0, pension - pensionBooked);
+  const rent = profile.rent;
+  const needsRent = Boolean(rent && rent.start <= month.value && !expenses.some(item => item.category === "Aluguel"));
+  const rentReserve = needsRent ? rent.amount : 0;
+  const balance = revenue - spending - reserve - rentReserve;
+  const plan = $("plan");
+  const details = [];
+  if (rate) details.push("Pensão estimada (" + rate + "% da receita líquida registrada): " + money(pension) + ".");
+  if (needsRent) details.push("Aluguel previsto: " + money(rent.amount) + ", dia " + rent.day + ".");
+  plan.hidden = !details.length;
+  plan.textContent = details.join(" ");
+  $("rent").hidden = !needsRent;
   const summaries = [["Receita prevista", revenue], ["Despesas", spending], ["Já pago", paid], ["A pagar", pending],
-    ["Saldo em caixa", received - paid], ["Saldo previsto", balance]];
+    ["A confirmar", unknown], ["Saldo em caixa", received - paid], ["Saldo previsto", balance]];
   $("metrics").replaceChildren(...summaries.map(([label, amount]) => {
     const metric = node("div", undefined, "metric");
     metric.append(node("span", label), node("strong", money(amount)));
     return metric;
   }));
-  chart("flow", [["Recebido", received], ["A receber", revenue - received], ["Já pago", paid], ["A pagar", pending]], "Adicione lançamentos para ver o fluxo do mês.");
+  chart("flow", [["Recebido", received], ["A receber", revenue - received], ["Já pago", paid], ["A pagar", pending], ["A confirmar", unknown]], "Adicione lançamentos para ver o fluxo do mês.");
 
   const grouped = new Map();
   const purchases = [];
@@ -356,11 +379,13 @@ function render() {
 
   const suggestions = [];
   const late = sum(expenses.filter(overdue));
+  if (unknown) suggestions.push("Confirme os pagamentos de " + money(unknown) + " em faturas sem quitação verificada.");
   if (late) suggestions.push("Priorize " + money(late) + " em contas vencidas. Confira os encargos e os vencimentos na lista.");
   if (!revenue) suggestions.push("Registre a receita mensal para calcular quanto sobra após as despesas.");
   else if (balance < 0) suggestions.push("O orçamento está " + money(-balance) + " acima da receita. Busque reduzir ou renegociar despesas para cobrir essa diferença.");
   else if (balance > 0) suggestions.push("A sobra projetada é " + money(balance) + ". Depois de cobrir os vencimentos, considere reservar parte para imprevistos.");
-  if (pending > Math.max(0, received - paid)) suggestions.push("O saldo em caixa é menor que as contas em aberto. Compare os próximos vencimentos com as datas de recebimento.");
+  if (pending + reserve + rentReserve > Math.max(0, received - paid)) suggestions.push("O saldo em caixa é menor que as contas em aberto. Compare os próximos vencimentos com as datas de recebimento.");
+  if (revenue && reserve) suggestions.push("Separe " + money(reserve) + " para a pensão ainda sem lançamento. Ao registrá-la na categoria Pensão, o saldo se ajusta automaticamente.");
   const main = ranked.find(([category]) => !["A classificar", "Ajustes e compras sem detalhe"].includes(category));
   if (main) {
     const [category, amount] = main;
@@ -403,3 +428,68 @@ if (window.parent !== window) {
     window.parent.postMessage({ financeHeight: Math.ceil(document.querySelector("main").getBoundingClientRect().height) }, location.origin);
   }).observe(document.querySelector("main"));
 }
+
+function validAmount(value) {
+  return Number.isSafeInteger(value) && Math.abs(value) <= 99999999999;
+}
+
+function validText(value, max) {
+  return typeof value === "string" && value === value.trim() && value.length > 0 && value.length <= max;
+}
+
+function validRecord(item) {
+  return item?.type === "invoice" && validText(item.id, 120) && validText(item.title, 100) &&
+    /^\d{4}-(?:0[1-9]|1[0-2])$/.test(item.month) && typeof item.date === "string" &&
+    item.date.startsWith(item.month + "-") && /^\d{4}-\d{2}-(?:0[1-9]|[12]\d|3[01])$/.test(item.date) &&
+    validAmount(item.amount) && item.amount >= 0 && [true, false, null].includes(item.paid) &&
+    Array.isArray(item.items) && item.items.length <= 1000 && item.items.every(purchase =>
+      validText(purchase?.title, 160) && validAmount(purchase.amount) && cardCategories.includes(purchase.category));
+}
+
+$("bundle").addEventListener("change", async event => {
+  const input = event.target;
+  const [file] = input.files;
+  if (!file) return;
+  const feedback = $("bundle-status");
+  input.disabled = true;
+  try {
+    if (file.size > 5 * 1024 * 1024) throw new Error("Arquivo maior que 5 MB.");
+    const data = JSON.parse(await file.text());
+    if (data?.format !== "pac-financeiro-v1" || !Array.isArray(data.records) || data.records.length > 500 ||
+        !data.records.every(validRecord)) throw new Error("O arquivo contém lançamentos inválidos.");
+    const config = data.profile ?? {};
+    const rent = config.rent;
+    if (config.pensionRate !== undefined && (!Number.isFinite(config.pensionRate) || config.pensionRate < 0 || config.pensionRate > 100))
+      throw new Error("Percentual de pensão inválido.");
+    if (rent && (!validAmount(rent.amount) || rent.amount <= 0 || !Number.isInteger(rent.day) ||
+        rent.day < 1 || rent.day > 28 || !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(rent.start)))
+      throw new Error("Dados de aluguel inválidos.");
+    const next = [...records];
+    for (const item of data.records) {
+      if (next.some(record => record.id === item.id || (record.type === "invoice" &&
+          record.month === item.month && record.amount === item.amount &&
+          record.title.toLowerCase() === item.title.toLowerCase()))) continue;
+      next.push(item);
+    }
+    const nextProfile = { ...profile };
+    if (config.pensionRate !== undefined) nextProfile.pensionRate = config.pensionRate;
+    if (rent) nextProfile.rent = rent;
+    const added = next.length - records.length;
+    if (commit(next, "Histórico atualizado.", nextProfile)) {
+      feedback.textContent = added + " faturas importadas. " + (data.records.length - added) + " já cadastradas.";
+    } else feedback.textContent = "O navegador não conseguiu salvar a importação.";
+  } catch (error) {
+    feedback.textContent = "Falha na importação. " + error.message;
+  } finally {
+    input.value = "";
+    input.disabled = false;
+  }
+});
+
+$("rent").addEventListener("click", () => {
+  const rent = profile.rent;
+  if (!rent || month.value < rent.start || records.some(record => record.month === month.value && record.category === "Aluguel")) return;
+  save({ id: crypto.randomUUID(), month: month.value, type: "expense", title: "Aluguel",
+    category: "Aluguel", amount: rent.amount, date: month.value + "-" + String(rent.day).padStart(2, "0"), paid: false },
+  "Aluguel adicionado.");
+});
