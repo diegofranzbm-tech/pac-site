@@ -69,7 +69,8 @@ function entryOptions(category, paid = entry.elements.paid.value) {
   options(entry.elements.category, isIncome ? incomeCategories : categories, category);
   entry.elements.paid.replaceChildren(
     new Option(isIncome ? "A receber" : "Pendente", "false", false, paid === "false"),
-    new Option(isIncome ? "Recebido" : "Pago", "true", false, paid === "true")
+    new Option(isIncome ? "Recebido" : "Pago", "true", false, paid === "true"),
+    new Option("A confirmar", "unknown", false, paid === "unknown")
   );
 }
 
@@ -296,7 +297,7 @@ function ledger(items) {
     row.insertCell().append(node("span", money(item.amount), "amount"));
     row.insertCell().textContent = item.date ? item.date.split("-").reverse().join("/") : "—";
     const paid = item.type === "income" ? "Recebido" : "Pago";
-    const pending = item.type === "income" ? "A receber" : item.paid === null ? "A confirmar" : overdue(item) ? "Vencido" : "Pendente";
+    const pending = item.paid === null ? "A confirmar" : item.type === "income" ? "A receber" : overdue(item) ? "Vencido" : "Pendente";
     row.insertCell().append(node("span", item.paid ? paid : pending, pending === "Vencido" ? "overdue" : ""));
     const actions = node("div", undefined, "actions");
     actions.append(
@@ -328,6 +329,8 @@ function render() {
   const incomes = items.filter(item => item.type === "income");
   const expenses = items.filter(item => item.type !== "income");
   const revenue = sum(incomes), received = sum(incomes.filter(item => item.paid));
+  const expectedIncome = sum(incomes.filter(item => item.paid === false));
+  const unconfirmedIncome = revenue - received - expectedIncome;
   const spending = sum(expenses), paid = sum(expenses.filter(item => item.paid));
   const pending = sum(expenses.filter(item => item.paid === false));
   const unknown = sum(expenses.filter(item => item.paid === null));
@@ -347,13 +350,14 @@ function render() {
   plan.textContent = details.join(" ");
   $("rent").hidden = !needsRent;
   const summaries = [["Receita prevista", revenue], ["Despesas", spending], ["Já pago", paid], ["A pagar", pending],
-    ["A confirmar", unknown], ["Saldo em caixa", received - paid], ["Saldo previsto", balance]];
+    ["Despesas a confirmar", unknown], ["Saldo em caixa", received - paid], ["Saldo previsto", balance]];
   $("metrics").replaceChildren(...summaries.map(([label, amount]) => {
     const metric = node("div", undefined, "metric");
     metric.append(node("span", label), node("strong", money(amount)));
     return metric;
   }));
-  chart("flow", [["Recebido", received], ["A receber", revenue - received], ["Já pago", paid], ["A pagar", pending], ["A confirmar", unknown]], "Adicione lançamentos para ver o fluxo do mês.");
+  chart("flow", [["Recebido", received], ["A receber", expectedIncome], ["Receitas a confirmar", unconfirmedIncome],
+    ["Já pago", paid], ["A pagar", pending], ["Despesas a confirmar", unknown]], "Adicione lançamentos para ver o fluxo do mês.");
 
   const grouped = new Map();
   const purchases = [];
@@ -379,6 +383,7 @@ function render() {
 
   const suggestions = [];
   const late = sum(expenses.filter(overdue));
+  if (unconfirmedIncome) suggestions.push("Confirme no extrato o recebimento de " + money(unconfirmedIncome) + " em receitas registradas.");
   if (unknown) suggestions.push("Confirme os pagamentos de " + money(unknown) + " em faturas sem quitação verificada.");
   if (late) suggestions.push("Priorize " + money(late) + " em contas vencidas. Confira os encargos e os vencimentos na lista.");
   if (!revenue) suggestions.push("Registre a receita mensal para calcular quanto sobra após as despesas.");
@@ -438,10 +443,15 @@ function validText(value, max) {
 }
 
 function validRecord(item) {
-  return item?.type === "invoice" && validText(item.id, 120) && validText(item.title, 100) &&
-    /^\d{4}-(?:0[1-9]|1[0-2])$/.test(item.month) && typeof item.date === "string" &&
-    item.date.startsWith(item.month + "-") && /^\d{4}-\d{2}-(?:0[1-9]|[12]\d|3[01])$/.test(item.date) &&
-    validAmount(item.amount) && item.amount >= 0 && [true, false, null].includes(item.paid) &&
+  if (!item || !validText(item.id, 120) || !validText(item.title, 100) ||
+      typeof item.month !== "string" || !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(item.month) ||
+      !validAmount(item.amount) || item.amount < 0 || ![true, false, null].includes(item.paid)) return false;
+  const datedInMonth = typeof item.date === "string" && item.date.startsWith(item.month + "-") &&
+    /^\d{4}-\d{2}-(?:0[1-9]|[12]\d|3[01])$/.test(item.date);
+  if (item.type === "income") {
+    return item.amount > 0 && incomeCategories.includes(item.category) && (item.date === "" || datedInMonth);
+  }
+  return item.type === "invoice" && datedInMonth &&
     Array.isArray(item.items) && item.items.length <= 1000 && item.items.every(purchase =>
       validText(purchase?.title, 160) && validAmount(purchase.amount) && cardCategories.includes(purchase.category));
 }
@@ -466,7 +476,7 @@ $("bundle").addEventListener("change", async event => {
       throw new Error("Dados de aluguel inválidos.");
     const next = [...records];
     for (const item of data.records) {
-      if (next.some(record => record.id === item.id || (record.type === "invoice" &&
+      if (next.some(record => record.id === item.id || (record.type === item.type &&
           record.month === item.month && record.amount === item.amount &&
           record.title.toLowerCase() === item.title.toLowerCase()))) continue;
       next.push(item);
@@ -476,7 +486,7 @@ $("bundle").addEventListener("change", async event => {
     if (rent) nextProfile.rent = rent;
     const added = next.length - records.length;
     if (commit(next, "Histórico atualizado.", nextProfile)) {
-      feedback.textContent = added + " faturas importadas. " + (data.records.length - added) + " já cadastradas.";
+      feedback.textContent = added + " lançamentos importados. " + (data.records.length - added) + " já cadastrados.";
     } else feedback.textContent = "O navegador não conseguiu salvar a importação.";
   } catch (error) {
     feedback.textContent = "Falha na importação. " + error.message;
